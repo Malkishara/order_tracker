@@ -2,11 +2,8 @@ import 'dart:typed_data';
 
 import 'package:share_plus/share_plus.dart';
 
-import 'order.dart';
-import 'order_excel_exporter.dart';
-
 abstract interface class OrderExportService {
-  Future<void> export(List<Order> orders);
+  Future<void> share(Uint8List bytes, {required String fileName});
 }
 
 typedef ShareExcelFile = Future<void> Function(
@@ -15,23 +12,15 @@ typedef ShareExcelFile = Future<void> Function(
 );
 
 class SharePlusOrderExportService implements OrderExportService {
-  SharePlusOrderExportService({OrderExcelExporter? exporter, this.shareFile})
-    : _exporter = exporter ?? OrderExcelExporter();
+  SharePlusOrderExportService({this.shareFile});
 
-  static const fileName = 'orders_export.xlsx';
   static const _mimeType =
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
-  final OrderExcelExporter _exporter;
   final ShareExcelFile? shareFile;
 
   @override
-  Future<void> export(List<Order> orders) async {
-    if (orders.isEmpty) {
-      throw StateError('There are no orders to export.');
-    }
-
-    final bytes = _exporter.createWorkbook(orders);
+  Future<void> share(Uint8List bytes, {required String fileName}) async {
     final share = shareFile;
     if (share != null) {
       await share(bytes, fileName);

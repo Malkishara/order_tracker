@@ -5,6 +5,8 @@ import 'package:excel/excel.dart';
 import 'order.dart';
 
 class OrderExcelExporter {
+  static const fileName = 'orders_export.xlsx';
+
   Uint8List createWorkbook(List<Order> orders) {
     final workbook = Excel.createExcel();
     workbook.rename('Sheet1', 'Orders');

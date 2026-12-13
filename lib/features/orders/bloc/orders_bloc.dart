@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../data/order.dart';
+import '../data/order_excel_exporter.dart';
 import '../data/order_export_service.dart';
 import '../data/orders_repository.dart';
 
@@ -37,26 +40,64 @@ class OrderRemarkAdded extends OrdersEvent {
 
 class OrdersExportRequested extends OrdersEvent {}
 
+class _OrdersSnapshotReceived extends OrdersEvent {
+  _OrdersSnapshotReceived(this.orders);
+
+  final List<Order> orders;
+}
+
+class _OrdersWatchFailed extends OrdersEvent {
+  _OrdersWatchFailed(this.errorMessage);
+
+  final String errorMessage;
+}
+
 class OrdersBloc extends Bloc<OrdersEvent, OrdersState> {
-  OrdersBloc(this._repository, {OrderExportService? exportService})
-    : _exportService = exportService ?? SharePlusOrderExportService(),
-      super(const OrdersState()) {
+  OrdersBloc(
+    this._repository, {
+    OrderExportService? exportService,
+    OrderExcelExporter? excelExporter,
+  }) : _exportService = exportService ?? SharePlusOrderExportService(),
+       _excelExporter = excelExporter ?? OrderExcelExporter(),
+       super(const OrdersState()) {
     on<OrdersRequested>(_onOrdersRequested);
     on<OrderRemarkAdded>(_onOrderRemarkAdded);
     on<OrdersExportRequested>(_onOrdersExportRequested);
+    on<_OrdersSnapshotReceived>((event, emit) {
+      emit(OrdersState(status: OrdersStatus.loaded, orders: event.orders));
+    });
+    on<_OrdersWatchFailed>((event, emit) {
+      emit(
+        OrdersState(
+          status: OrdersStatus.failure,
+          errorMessage: event.errorMessage,
+        ),
+      );
+    });
   }
 
   final OrdersRepository _repository;
   final OrderExportService _exportService;
+  final OrderExcelExporter _excelExporter;
+  StreamSubscription<List<Order>>? _ordersSubscription;
 
   Future<void> _onOrdersRequested(
     OrdersRequested event,
     Emitter<OrdersState> emit,
   ) async {
     emit(const OrdersState(status: OrdersStatus.loading));
+    await _ordersSubscription?.cancel();
     try {
-      final orders = await _repository.fetchOrders();
-      emit(OrdersState(status: OrdersStatus.loaded, orders: orders));
+      _ordersSubscription = _repository.watchOrders().listen(
+        (orders) {
+          if (!isClosed) add(_OrdersSnapshotReceived(orders));
+        },
+        onError: (Object error) {
+          if (!isClosed) {
+            add(_OrdersWatchFailed('Unable to load orders: $error'));
+          }
+        },
+      );
     } catch (error) {
       emit(
         OrdersState(
@@ -65,6 +106,12 @@ class OrdersBloc extends Bloc<OrdersEvent, OrdersState> {
         ),
       );
     }
+  }
+
+  @override
+  Future<void> close() async {
+    await _ordersSubscription?.cancel();
+    await super.close();
   }
 
   Future<void> _onOrderRemarkAdded(
@@ -100,7 +147,15 @@ class OrdersBloc extends Bloc<OrdersEvent, OrdersState> {
       ),
     );
     try {
-      await _exportService.export(orders);
+      if (orders.isEmpty) {
+        throw StateError('There are no orders to export.');
+      }
+      final bytes = _excelExporter.createWorkbook(orders);
+      await _repository.saveExport(
+        fileName: OrderExcelExporter.fileName,
+        bytes: bytes,
+      );
+      await _exportService.share(bytes, fileName: OrderExcelExporter.fileName);
       emit(
         OrdersState(
           status: currentStatus,

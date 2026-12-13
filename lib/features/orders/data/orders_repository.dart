@@ -1,13 +1,19 @@
 import 'order.dart';
 
 abstract interface class OrdersRepository {
+  Stream<List<Order>> watchOrders();
+
   Future<List<Order>> fetchOrders();
 
   Future<void> addRemark({required String orderId, required String remark});
+
+  Future<void> saveExport({required String fileName, required List<int> bytes});
 }
 
 class InMemoryOrdersRepository implements OrdersRepository {
-  final List<Order> _orders = [
+  InMemoryOrdersRepository() : _orders = [...sampleOrders];
+
+  static const sampleOrders = <Order>[
     Order(
       id: 'ORD-LK-2401',
       customerName: 'Nimal Perera',
@@ -18,7 +24,7 @@ class InMemoryOrdersRepository implements OrdersRepository {
       amount: 18500,
       paid: true,
       remarks: ['Customer requested careful handling.'],
-      routePoints: const [
+      routePoints: [
         RoutePoint(
           location: 'Kandy warehouse',
           latitude: 7.2906,
@@ -35,7 +41,7 @@ class InMemoryOrdersRepository implements OrdersRepository {
           longitude: 79.8684,
         ),
       ],
-      currentPosition: const RoutePoint(
+      currentPosition: RoutePoint(
         location: 'Kandy warehouse',
         latitude: 7.2906,
         longitude: 80.6337,
@@ -50,8 +56,8 @@ class InMemoryOrdersRepository implements OrdersRepository {
       estimatedDelivery: 'Dec 17',
       amount: 24750,
       paid: false,
-      remarks: const [],
-      routePoints: const [
+      remarks: [],
+      routePoints: [
         RoutePoint(
           location: 'Colombo warehouse',
           latitude: 6.9271,
@@ -64,7 +70,7 @@ class InMemoryOrdersRepository implements OrdersRepository {
         ),
         RoutePoint(location: 'Galle Fort', latitude: 6.0269, longitude: 80.217),
       ],
-      currentPosition: const RoutePoint(
+      currentPosition: RoutePoint(
         location: 'Colombo warehouse',
         latitude: 6.9271,
         longitude: 79.8612,
@@ -80,7 +86,7 @@ class InMemoryOrdersRepository implements OrdersRepository {
       amount: 12900,
       paid: true,
       remarks: ['Dispatched from Colombo this morning.'],
-      routePoints: const [
+      routePoints: [
         RoutePoint(
           location: 'Colombo hub',
           latitude: 6.9271,
@@ -93,7 +99,7 @@ class InMemoryOrdersRepository implements OrdersRepository {
           longitude: 80.6337,
         ),
       ],
-      currentPosition: const RoutePoint(
+      currentPosition: RoutePoint(
         location: 'Kadawatha checkpoint',
         latitude: 7.0012,
         longitude: 79.9519,
@@ -109,7 +115,7 @@ class InMemoryOrdersRepository implements OrdersRepository {
       amount: 36900,
       paid: true,
       remarks: ['Delivered to recipient at the front desk.'],
-      routePoints: const [
+      routePoints: [
         RoutePoint(
           location: 'Colombo hub',
           latitude: 6.9271,
@@ -118,7 +124,7 @@ class InMemoryOrdersRepository implements OrdersRepository {
         RoutePoint(location: 'Vavuniya', latitude: 8.7514, longitude: 80.4971),
         RoutePoint(location: 'Jaffna', latitude: 9.6615, longitude: 80.0255),
       ],
-      currentPosition: const RoutePoint(
+      currentPosition: RoutePoint(
         location: 'Jaffna',
         latitude: 9.6615,
         longitude: 80.0255,
@@ -134,7 +140,7 @@ class InMemoryOrdersRepository implements OrdersRepository {
       amount: 9800,
       paid: false,
       remarks: ['Cancelled at customer request.'],
-      routePoints: const [
+      routePoints: [
         RoutePoint(
           location: 'Colombo warehouse',
           latitude: 6.9271,
@@ -142,7 +148,7 @@ class InMemoryOrdersRepository implements OrdersRepository {
         ),
         RoutePoint(location: 'Negombo', latitude: 7.2083, longitude: 79.8358),
       ],
-      currentPosition: const RoutePoint(
+      currentPosition: RoutePoint(
         location: 'Colombo warehouse',
         latitude: 6.9271,
         longitude: 79.8612,
@@ -157,8 +163,8 @@ class InMemoryOrdersRepository implements OrdersRepository {
       estimatedDelivery: 'Dec 19',
       amount: 15750,
       paid: false,
-      remarks: const [],
-      routePoints: const [
+      remarks: [],
+      routePoints: [
         RoutePoint(
           location: 'Colombo warehouse',
           latitude: 6.9271,
@@ -171,7 +177,7 @@ class InMemoryOrdersRepository implements OrdersRepository {
         ),
         RoutePoint(location: 'Matara', latitude: 5.9549, longitude: 80.555),
       ],
-      currentPosition: const RoutePoint(
+      currentPosition: RoutePoint(
         location: 'Colombo warehouse',
         latitude: 6.9271,
         longitude: 79.8612,
@@ -179,8 +185,24 @@ class InMemoryOrdersRepository implements OrdersRepository {
     ),
   ];
 
+  final List<Order> _orders;
+  final Map<String, List<int>> savedExports = {};
+
+  @override
+  Stream<List<Order>> watchOrders() async* {
+    yield await fetchOrders();
+  }
+
   @override
   Future<List<Order>> fetchOrders() async => List.unmodifiable(_orders);
+
+  @override
+  Future<void> saveExport({
+    required String fileName,
+    required List<int> bytes,
+  }) async {
+    savedExports[fileName] = List.unmodifiable(bytes);
+  }
 
   @override
   Future<void> addRemark({

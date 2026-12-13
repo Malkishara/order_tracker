@@ -27,6 +27,7 @@ void main() {
 
   test('share service sends the generated workbook and filename', () async {
     final orders = await InMemoryOrdersRepository().fetchOrders();
+    final bytes = OrderExcelExporter().createWorkbook(orders);
     String? receivedFileName;
     final service = SharePlusOrderExportService(
       shareFile: (bytes, fileName) async {
@@ -35,8 +36,8 @@ void main() {
       },
     );
 
-    await service.export(orders);
+    await service.share(bytes, fileName: OrderExcelExporter.fileName);
 
-    expect(receivedFileName, SharePlusOrderExportService.fileName);
+    expect(receivedFileName, OrderExcelExporter.fileName);
   });
 }
