@@ -2,10 +2,16 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:order_tracker/app.dart';
+import 'package:order_tracker/features/orders/data/orders_repository.dart';
 
 void main() {
   testWidgets('merchant views order route map and logs out', (tester) async {
-    await tester.pumpWidget(const OrderTrackerApp());
+    await tester.pumpWidget(
+      OrderTrackerApp(
+        ordersRepository: InMemoryOrdersRepository(),
+        enableMessaging: false,
+      ),
+    );
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
     expect(find.text('Welcome back'), findsOneWidget);

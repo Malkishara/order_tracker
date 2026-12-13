@@ -1,7 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:order_tracker/features/orders/bloc/orders_bloc.dart';
 import 'package:order_tracker/features/orders/data/order.dart';
 import 'package:order_tracker/features/orders/data/order_export_service.dart';
+import 'package:order_tracker/features/orders/data/order_excel_exporter.dart';
 import 'package:order_tracker/features/orders/data/orders_repository.dart';
 
 void main() {
@@ -74,10 +77,8 @@ void main() {
 
   test('bloc sends loaded orders to the export service', () async {
     final exportService = _RecordingExportService();
-    final bloc = OrdersBloc(
-      InMemoryOrdersRepository(),
-      exportService: exportService,
-    );
+    final repository = InMemoryOrdersRepository();
+    final bloc = OrdersBloc(repository, exportService: exportService);
     bloc.add(OrdersRequested());
     await bloc.stream.firstWhere(
       (state) => state.status == OrdersStatus.loaded,
@@ -88,13 +89,19 @@ void main() {
       (state) => state.exportStatus == OrderExportStatus.complete,
     );
 
-    expect(exportService.exportedOrders, hasLength(6));
+    expect(exportService.fileName, OrderExcelExporter.fileName);
+    expect(exportService.bytes, isNotNull);
+    expect(exportService.bytes!.isNotEmpty, isTrue);
+    expect(repository.savedExports[OrderExcelExporter.fileName], isNotEmpty);
     expect(exported.exportStatus, OrderExportStatus.complete);
     await bloc.close();
   });
 }
 
 class _FailingOrdersRepository implements OrdersRepository {
+  @override
+  Stream<List<Order>> watchOrders() => Stream.error(StateError('offline'));
+
   @override
   Future<void> addRemark({required String orderId, required String remark}) {
     throw UnimplementedError();
@@ -104,9 +111,18 @@ class _FailingOrdersRepository implements OrdersRepository {
   Future<List<Order>> fetchOrders() async {
     throw StateError('offline');
   }
+
+  @override
+  Future<void> saveExport({
+    required String fileName,
+    required List<int> bytes,
+  }) async {}
 }
 
 class _EmptyOrdersRepository implements OrdersRepository {
+  @override
+  Stream<List<Order>> watchOrders() => Stream.value([]);
+
   @override
   Future<void> addRemark({required String orderId, required String remark}) {
     throw UnimplementedError();
@@ -114,13 +130,21 @@ class _EmptyOrdersRepository implements OrdersRepository {
 
   @override
   Future<List<Order>> fetchOrders() async => [];
+
+  @override
+  Future<void> saveExport({
+    required String fileName,
+    required List<int> bytes,
+  }) async {}
 }
 
 class _RecordingExportService implements OrderExportService {
-  List<Order> exportedOrders = [];
+  Uint8List? bytes;
+  String? fileName;
 
   @override
-  Future<void> export(List<Order> orders) async {
-    exportedOrders = orders;
+  Future<void> share(Uint8List bytes, {required String fileName}) async {
+    this.bytes = bytes;
+    this.fileName = fileName;
   }
 }
