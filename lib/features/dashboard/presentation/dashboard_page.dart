@@ -209,13 +209,15 @@ class DashboardOverview extends StatelessWidget {
           label: const Text('Download Excel'),
         ),
         const SizedBox(height: 20),
-        GridView.count(
-          crossAxisCount: 2,
+        GridView(
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+            mainAxisExtent: 130,
+          ),
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          crossAxisSpacing: 12,
-          mainAxisSpacing: 12,
-          childAspectRatio: 1.65,
           children: [
             _StatisticCard(
               label: 'Total orders',
@@ -283,18 +285,26 @@ class DashboardOverview extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 12),
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 8,
-                  children: [
-                    for (final status in OrderStatus.values)
-                      _StatusLegend(
-                        status: status,
-                        count: orders
-                            .where((order) => order.status == status)
-                            .length,
-                      ),
-                  ],
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final itemWidth = (constraints.maxWidth - 12) / 2;
+                    return Wrap(
+                      spacing: 12,
+                      runSpacing: 8,
+                      children: [
+                        for (final status in OrderStatus.values)
+                          SizedBox(
+                            width: itemWidth,
+                            child: _StatusLegend(
+                              status: status,
+                              count: orders
+                                  .where((order) => order.status == status)
+                                  .length,
+                            ),
+                          ),
+                      ],
+                    );
+                  },
                 ),
               ],
             ),
@@ -322,20 +332,37 @@ class _StatisticCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Icon(icon, color: color),
-            Text(
-              value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.titleLarge
-                  ?.copyWith(fontWeight: FontWeight.w700),
+            Icon(icon, color: color, size: 20),
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    value,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: Theme.of(context).textTheme.titleLarge
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
             ),
-            Text(label, style: Theme.of(context).textTheme.bodySmall),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                label,
+                maxLines: 1,
+                softWrap: false,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
           ],
         ),
       ),
@@ -352,7 +379,6 @@ class _StatusLegend extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
-      mainAxisSize: MainAxisSize.min,
       children: [
         Container(
           width: 10,
@@ -363,7 +389,7 @@ class _StatusLegend extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 6),
-        Text('${status.label} ($count)'),
+        Expanded(child: Text('${status.label} ($count)', softWrap: true)),
       ],
     );
   }
