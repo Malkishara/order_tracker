@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "134175742142",
+    "project_id": "order-tracker-bb94e",
+    "storage_bucket": "order-tracker-bb94e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:134175742142:android:e4f8d88ead9f47113da6ef",
+        "android_client_info": {
+          "package_name": "com.imh.order_tracker"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBm0_WGoJaaPy8VvyTTw8qwuKWDNeQpNtQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
