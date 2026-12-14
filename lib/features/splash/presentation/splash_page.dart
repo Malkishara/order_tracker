@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/brand_logo.dart';
+
 class SplashPage extends StatefulWidget {
   const SplashPage({super.key});
 
@@ -22,31 +25,21 @@ class _SplashPageState extends State<SplashPage> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-
     return Scaffold(
+      backgroundColor: Colors.white,
       body: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 88,
-              height: 88,
-              decoration: BoxDecoration(
-                color: colors.primaryContainer,
-                borderRadius: BorderRadius.circular(24),
+            const BrandLogo(fontSize: 44),
+            const SizedBox(height: 28),
+            const SizedBox(
+              width: 28,
+              height: 28,
+              child: CircularProgressIndicator(
+                color: AppTheme.accent,
+                strokeWidth: 3,
               ),
-              child: Icon(
-                Icons.local_shipping_outlined,
-                size: 48,
-                color: colors.primary,
-              ),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              'Order Tracker',
-              style: Theme.of(context).textTheme.headlineSmall
-                  ?.copyWith(fontWeight: FontWeight.w700),
             ),
           ],
         ),

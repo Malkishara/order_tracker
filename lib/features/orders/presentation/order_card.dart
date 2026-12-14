@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../data/order.dart';
 
 class OrderCard extends StatelessWidget {
@@ -12,7 +13,7 @@ class OrderCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final statusColor = switch (order.status) {
       OrderStatus.pending => const Color(0xFFB7791F),
-      OrderStatus.processing => const Color(0xFF3867D6),
+      OrderStatus.processing => AppTheme.primary,
       OrderStatus.shipped => const Color(0xFF6B46C1),
       OrderStatus.delivered => const Color(0xFF2F855A),
       OrderStatus.cancelled => const Color(0xFFC53030),

@@ -281,7 +281,7 @@ class _OrderRouteMap extends StatelessWidget {
         _MapPin(
           point: warehouse,
           label: 'Warehouse',
-          color: const Color(0xFF3867D6),
+          color: Theme.of(context).colorScheme.primary,
         ),
       if (destination != null)
         _MapPin(
