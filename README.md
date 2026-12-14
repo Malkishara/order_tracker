@@ -2,12 +2,12 @@
 
 Flutter app for merchants to track customer shipments.
 
-The dashboard summarizes order and payment totals with a status pie chart.
-Browse orders by draft, confirmed, cancelled, delivered, partially delivered,
-rescheduled, or failed status;
-each order includes its route on an OpenStreetMap view, payment details, and
-editable remarks. Download Excel exports the orders through the platform share
-sheet. The in-memory repository ships with eight Sri Lankan sample orders.
+The dashboard summarizes order and payment totals, with a detailed status
+statistics view. Browse orders by draft, confirmed, cancelled, delivered,
+partially delivered, rescheduled, or failed status. Each order includes its
+route on an OpenStreetMap view, payment details, and editable remarks. Download
+Excel exports the orders through the platform share sheet. The app ships with
+eight Sri Lankan sample orders.
 
 ## Firebase setup
 
@@ -64,9 +64,10 @@ Content-Type: application/json
 ```
 
 Valid statuses are `draft`, `confirmed`, `cancelled`, `delivered`,
-`partiallyDelivered`, `rescheduled`, and `failedToDeliver`. The server writes the new status to Firestore before publishing a
-notification to the `orders` topic. Add authentication before exposing this
-development endpoint beyond localhost.
+`partiallyDelivered`, `rescheduled`, and `failedToDeliver`. The server writes
+the new status to Firestore before publishing a notification to the `orders`
+topic. Add authentication before exposing this development endpoint beyond
+localhost.
 
 ## Run
 
@@ -75,15 +76,21 @@ Without a configured API, sign in with the local demo account:
 - Email: `merchant@demo.com`
 - Password: `Demo@1234`
 
-To use an API, pass its base URL at build/run time:
+To use an API, pass its base URL at build/run time. The app posts JSON
+containing `email` and `password` to `<API_URL>/login`. Any successful 2xx
+response completes sign-in. For failures, the app displays the response's
+`message` or `error` field when available.
+
+### Postman mock server
+
+Mock URL: `https://d747d914-f3bc-44ec-b941-711b2dc5f3ec.mock.pstmn.io`
 
 ```shell
-flutter run --dart-define=API_URL=https://your-api.example.com
+flutter run --dart-define=API_URL=https://d747d914-f3bc-44ec-b941-711b2dc5f3ec.mock.pstmn.io
 ```
 
-The app posts JSON containing `email` and `password` to
-`<API_URL>/login`. Any successful 2xx response completes sign-in. For failures,
-the app displays the response's `message` or `error` field when available.
+The mock returns `200` with a demo token for `POST /login`, whatever
+credentials are sent.
 
 ## Verify
 
@@ -92,8 +99,46 @@ flutter test
 flutter analyze
 ```
 
-## Known limitations
+## Implementation approach
 
+- **State management:** BLoC. `AuthBloc` handles sign-in and `OrdersBloc`
+  handles loading, remarks and Excel export.
+- **Structure:** code is grouped by feature (`auth`, `splash`, `dashboard`,
+  `orders`, `tracking`), with shared theme and widgets in `lib/core`.
+- **Data layer:** screens depend on repository interfaces, so implementations
+  can be swapped, including in tests.
+- **UI:** based on the provided Figma design, with reusable widgets.
+- **Backend:** Cloud Firestore for orders and exports, Firebase Cloud Messaging
+  for notifications, a Postman mock server for login, and a small Node server to
+  change an order's status.
+- **Tools:** AI coding assistants were used during development.
+
+## Challenges
+
+- Setting up Flutter and the Android tools with limited disk space; the emulator
+  and Gradle caches were moved to another drive.
+- Gradle running out of memory, fixed in `android/gradle.properties`.
+- Matching the Figma layout without card overflow.
+
+## Requirement coverage
+
+### Covered
+
+- Splash screen with logo, and email/password login with validation
+- Dashboard with order, finance and status statistics
+- Orders listed by status
+- Excel download, with a copy stored in Firestore
+- Viewing and adding remarks
+- Order location and route on a map (OpenStreetMap)
+- Push notification handling and a status update API (for Postman)
+- Postman mock server for login
+- Unit and widget tests
+
+### Partly covered or not covered
+
+- The Postman mock accepts any credentials. Without `API_URL`, login is checked
+  against the local demo account.
+- Push notifications are Android only and have not been verified end to end.
 - Order and invoice history are built from the current status. No dated history
   is stored.
 - "Remember Me" and "Forgot password?" are interface demos only.
