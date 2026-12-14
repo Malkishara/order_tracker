@@ -1,15 +1,15 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_message_view.dart';
-import '../../../core/widgets/gradient_button.dart';
 import '../../auth/bloc/auth_bloc.dart';
 import '../../orders/bloc/orders_bloc.dart';
 import '../../orders/data/order.dart';
 import '../../orders/presentation/orders_page.dart';
+import 'status_statistics_page.dart';
 
+/// Signed-in shell with a drawer: Dashboard and My Orders.
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
 
@@ -19,11 +19,20 @@ class DashboardPage extends StatefulWidget {
 
 class _DashboardPageState extends State<DashboardPage> {
   var _selectedIndex = 0;
+  var _showStatus = false;
 
   @override
   void initState() {
     super.initState();
     context.read<OrdersBloc>().add(OrdersRequested());
+  }
+
+  void _select(int index) {
+    Navigator.of(context).pop(); // Close the drawer.
+    setState(() {
+      _selectedIndex = index;
+      _showStatus = false;
+    });
   }
 
   @override
@@ -42,57 +51,79 @@ class _DashboardPageState extends State<DashboardPage> {
           listenWhen: (previous, current) =>
               previous.exportStatus != current.exportStatus,
           listener: (context, state) {
-            if (state.exportStatus == OrderExportStatus.complete) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Excel file is ready to share.')),
-              );
-            } else if (state.exportStatus == OrderExportStatus.failure) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(state.exportError ?? 'Excel export failed.'),
-                ),
-              );
+            final message = switch (state.exportStatus) {
+              OrderExportStatus.complete => 'Excel file is ready.',
+              OrderExportStatus.failure =>
+                state.exportError ?? 'Excel export failed.',
+              _ => null,
+            };
+            if (message != null) {
+              ScaffoldMessenger.of(context)
+                  .showSnackBar(SnackBar(content: Text(message)));
             }
           },
         ),
       ],
-      child: Scaffold(
+      // The system back button leaves Status Statistics first.
+      child: PopScope(
+        canPop: !_showStatus,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) setState(() => _showStatus = false);
+        },
+        child: Scaffold(
         appBar: AppBar(
-          title: Text(_selectedIndex == 0 ? 'Dashboard' : 'Orders'),
+          backgroundColor: Colors.white,
+          centerTitle: true,
+          title: _showStatus
+              ? null
+              : Text(
+                  _selectedIndex == 0 ? 'Dashboard' : 'My Orders',
+                  style: const TextStyle(
+                    color: Colors.black,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
           actions: [
-            BlocBuilder<OrdersBloc, OrdersState>(
-              builder: (context, state) => IconButton(
-                tooltip: 'Download Excel',
-                onPressed:
-                    state.status == OrdersStatus.loaded &&
-                        state.orders.isNotEmpty &&
-                        state.exportStatus != OrderExportStatus.exporting
-                    ? () => context.read<OrdersBloc>().add(
-                        OrdersExportRequested(),
-                      )
-                    : null,
-                icon: state.exportStatus == OrderExportStatus.exporting
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.download_outlined),
+            IconButton(
+              tooltip: 'Notifications',
+              onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Order updates arrive as notifications.'),
+                ),
               ),
-            ),
-            IconButton(
-              tooltip: 'Refresh orders',
-              onPressed: () =>
-                  context.read<OrdersBloc>().add(OrdersRequested()),
-              icon: const Icon(Icons.refresh),
-            ),
-            IconButton(
-              tooltip: 'Log out',
-              onPressed: () =>
-                  context.read<AuthBloc>().add(AuthLogoutRequested()),
-              icon: const Icon(Icons.logout),
+              icon: const Icon(Icons.notifications_none),
             ),
           ],
+        ),
+        drawer: Drawer(
+          child: SafeArea(
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.space_dashboard_outlined),
+                  title: const Text('Dashboard'),
+                  selected: _selectedIndex == 0,
+                  onTap: () => _select(0),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.receipt_long_outlined),
+                  title: const Text('My Orders'),
+                  selected: _selectedIndex == 1,
+                  onTap: () => _select(1),
+                ),
+                const Spacer(),
+                ListTile(
+                  leading: const Icon(Icons.logout),
+                  title: const Text('Log out'),
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    context.read<AuthBloc>().add(AuthLogoutRequested());
+                  },
+                ),
+              ],
+            ),
+          ),
         ),
         body: BlocBuilder<OrdersBloc, OrdersState>(
           builder: (context, state) {
@@ -110,38 +141,186 @@ class _DashboardPageState extends State<DashboardPage> {
                     context.read<OrdersBloc>().add(OrdersRequested()),
               );
             }
-
-            return IndexedStack(
-              index: _selectedIndex,
-              children: [
-                DashboardOverview(
-                  orders: state.orders,
-                  isExporting:
-                      state.exportStatus == OrderExportStatus.exporting,
-                  onExport: () =>
-                      context.read<OrdersBloc>().add(OrdersExportRequested()),
-                ),
-                OrdersPage(orders: state.orders),
-              ],
+            if (_selectedIndex == 1) return OrdersPage(orders: state.orders);
+            if (_showStatus) {
+              return StatusStatisticsView(
+                orders: state.orders,
+                onBack: () => setState(() => _showStatus = false),
+              );
+            }
+            return DashboardOverview(
+              orders: state.orders,
+              onShowStatusDetails: () => setState(() => _showStatus = true),
             );
           },
         ),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: _selectedIndex,
-          onDestinationSelected: (index) {
-            setState(() => _selectedIndex = index);
-          },
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.space_dashboard_outlined),
-              selectedIcon: Icon(Icons.space_dashboard),
-              label: 'Dashboard',
+        ),
+      ),
+    );
+  }
+}
+
+/// Order, finance and status statistics.
+class DashboardOverview extends StatelessWidget {
+  const DashboardOverview({
+    required this.orders,
+    required this.onShowStatusDetails,
+    super.key,
+  });
+
+  final List<Order> orders;
+  final VoidCallback onShowStatusDetails;
+
+  double _invoiceTotal(bool Function(Order) include) => orders
+      .where((order) => order.status != OrderStatus.cancelled)
+      .where(include)
+      .fold<double>(0, (sum, order) => sum + order.amount);
+
+  @override
+  Widget build(BuildContext context) {
+    final deliveryCharge = orders.fold<double>(
+      0,
+      (sum, order) => sum + order.deliveryCharge,
+    );
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _StatisticsCard(
+            title: 'Orders Statistics',
+            rows: [
+              [
+                _Statistic(
+                  'money-bag',
+                  compactNumber(orders.length.toDouble()),
+                  'Orders Count',
+                ),
+                _Statistic(
+                  'money-exchange',
+                  compactNumber(deliveryCharge),
+                  'Total Delivery Charge',
+                ),
+              ],
+            ],
+          ),
+          _StatisticsCard(
+            title: 'Finance Statistics',
+            rows: [
+              [
+                _Statistic(
+                  'tax',
+                  compactNumber(_invoiceTotal((order) => true)),
+                  'Invoice value',
+                ),
+                _Statistic(
+                  'analytics',
+                  compactNumber(
+                    _invoiceTotal(
+                      (o) => o.invoiceStatus == InvoiceStatus.pending,
+                    ),
+                  ),
+                  'Pending Invoice',
+                ),
+              ],
+              [
+                _Statistic(
+                  'coins',
+                  compactNumber(_invoiceTotal((order) => order.paid)),
+                  'Paid Invoice value',
+                ),
+                _Statistic(
+                  'approval',
+                  compactNumber(
+                    _invoiceTotal(
+                      (o) => o.invoiceStatus == InvoiceStatus.approved,
+                    ),
+                  ),
+                  'Approved Invoice',
+                ),
+              ],
+            ],
+          ),
+          _StatusStatisticsCard(onTap: onShowStatusDetails),
+          const SizedBox(height: 56),
+          const Text(
+            'Powered by curfox.lk',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF8A8F98),
             ),
-            NavigationDestination(
-              icon: Icon(Icons.receipt_long_outlined),
-              selectedIcon: Icon(Icons.receipt_long),
-              label: 'Orders',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Shortens large numbers, for example 3100 becomes 3.1k.
+String compactNumber(double value) {
+  if (value >= 1000000) return '${(value / 1000000).toStringAsFixed(1)}M';
+  if (value >= 1000) return '${(value / 1000).toStringAsFixed(1)}k';
+  return value.toStringAsFixed(0);
+}
+
+/// An icon exported from the design, stored in assets/images.
+class _DesignIcon extends StatelessWidget {
+  const _DesignIcon(this.name);
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    return Image.asset(
+      'assets/images/$name.png',
+      width: 44,
+      height: 44,
+      fit: BoxFit.contain,
+      excludeFromSemantics: true,
+      // Keeps the layout intact if a file is missing or misnamed.
+      errorBuilder: (_, _, _) => const Icon(
+        Icons.image_not_supported_outlined,
+        size: 44,
+        color: AppTheme.accent,
+      ),
+    );
+  }
+}
+
+class _StatisticsCard extends StatelessWidget {
+  const _StatisticsCard({required this.title, required this.rows});
+
+  final String title;
+  final List<List<_Statistic>> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 20),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 12, 16),
+        child: Column(
+          children: [
+            Text(
+              title,
+              style: const TextStyle(
+                color: Colors.black,
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+              ),
             ),
+            for (final row in rows)
+              Padding(
+                padding: const EdgeInsets.only(top: 20),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [for (final item in row) Expanded(child: item)],
+                ),
+              ),
           ],
         ),
       ),
@@ -149,279 +328,98 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 }
 
-class DashboardOverview extends StatelessWidget {
-  const DashboardOverview({
-    required this.orders,
-    required this.onExport,
-    required this.isExporting,
-    super.key,
-  });
+class _Statistic extends StatelessWidget {
+  const _Statistic(this.icon, this.value, this.label);
 
-  final List<Order> orders;
-  final VoidCallback onExport;
-  final bool isExporting;
+  final String icon;
+  final String value;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
-    if (orders.isEmpty) {
-      return const AppMessageView(
-        icon: Icons.inventory_2_outlined,
-        title: 'No orders yet',
-        message: 'New customer orders will appear here.',
-      );
-    }
-
-    final activeOrders = orders
-        .where((order) => order.status != OrderStatus.cancelled)
-        .toList();
-    final orderValue = activeOrders.fold<double>(
-      0,
-      (sum, order) => sum + order.amount,
-    );
-    final paidValue = activeOrders
-        .where((order) => order.paid)
-        .fold<double>(0, (sum, order) => sum + order.amount);
-    final outstandingValue = activeOrders
-        .where((order) => !order.paid)
-        .fold<double>(0, (sum, order) => sum + order.amount);
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Good day',
-          style: Theme.of(context).textTheme.headlineMedium
-              ?.copyWith(fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'Here is how your business is doing.',
-          style: Theme.of(context).textTheme.bodyMedium,
-        ),
-        const SizedBox(height: 16),
-        GradientButton(
-          height: 48,
-          onPressed: isExporting ? null : onExport,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
+        _DesignIcon(icon),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (isExporting)
-                const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(
-                    color: Colors.white,
-                    strokeWidth: 2,
+              const SizedBox(height: 10),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  value,
+                  style: const TextStyle(
+                    color: Colors.black,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
                   ),
-                )
-              else
-                const Icon(Icons.download_outlined, color: Colors.white),
-              const SizedBox(width: 8),
-              const Text(
-                'Download Excel',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                style: const TextStyle(
+                  color: Color(0xFF6B6F76),
+                  fontSize: 15,
+                  height: 1.2,
                 ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 20),
-        GridView(
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
-            mainAxisExtent: 130,
-          ),
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          children: [
-            _StatisticCard(
-              label: 'Total orders',
-              value: '${orders.length}',
-              icon: Icons.receipt_long_outlined,
-              color: AppTheme.primary,
-            ),
-            _StatisticCard(
-              label: 'Order value',
-              value: _formatLkr(orderValue),
-              icon: Icons.account_balance_wallet_outlined,
-              color: const Color(0xFF6B46C1),
-            ),
-            _StatisticCard(
-              label: 'Paid',
-              value: _formatLkr(paidValue),
-              icon: Icons.check_circle_outline,
-              color: const Color(0xFF2F855A),
-            ),
-            _StatisticCard(
-              label: 'Outstanding',
-              value: _formatLkr(outstandingValue),
-              icon: Icons.pending_outlined,
-              color: const Color(0xFFB7791F),
-            ),
-          ],
-        ),
-        const SizedBox(height: 24),
-        Text(
-          'Orders by status',
-          style: Theme.of(context).textTheme.titleLarge
-              ?.copyWith(fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: 8),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              children: [
-                SizedBox(
-                  height: 190,
-                  child: PieChart(
-                    PieChartData(
-                      sectionsSpace: 3,
-                      centerSpaceRadius: 38,
-                      sections: [
-                        for (final status in OrderStatus.values)
-                          if (orders.any((order) => order.status == status))
-                            PieChartSectionData(
-                              value: orders
-                                  .where((order) => order.status == status)
-                                  .length
-                                  .toDouble(),
-                              color: _statusColor(status),
-                              title:
-                                  '${orders.where((order) => order.status == status).length}',
-                              radius: 65,
-                              titleStyle: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final itemWidth = (constraints.maxWidth - 12) / 2;
-                    return Wrap(
-                      spacing: 12,
-                      runSpacing: 8,
-                      children: [
-                        for (final status in OrderStatus.values)
-                          SizedBox(
-                            width: itemWidth,
-                            child: _StatusLegend(
-                              status: status,
-                              count: orders
-                                  .where((order) => order.status == status)
-                                  .length,
-                            ),
-                          ),
-                      ],
-                    );
-                  },
-                ),
-              ],
-            ),
-          ),
-        ),
       ],
     );
   }
 }
 
-class _StatisticCard extends StatelessWidget {
-  const _StatisticCard({
-    required this.label,
-    required this.value,
-    required this.icon,
-    required this.color,
-  });
+class _StatusStatisticsCard extends StatelessWidget {
+  const _StatusStatisticsCard({required this.onTap});
 
-  final String label;
-  final String value;
-  final IconData icon;
-  final Color color;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(16);
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, color: color, size: 20),
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    value,
-                    maxLines: 1,
-                    softWrap: false,
-                    style: Theme.of(context).textTheme.titleLarge
-                        ?.copyWith(fontWeight: FontWeight.w700),
-                  ),
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(borderRadius: radius),
+      child: InkWell(
+        borderRadius: radius,
+        onTap: onTap,
+        child: const Padding(
+          padding: EdgeInsets.fromLTRB(32, 10, 28, 10),
+          child: Row(
+            children: [
+              _DesignIcon('order'),
+              SizedBox(width: 28),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Status Statistics',
+                      style: TextStyle(
+                        color: Colors.black,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    SizedBox(height: 6),
+                    Text(
+                      'show details',
+                      textAlign: TextAlign.right,
+                      style: TextStyle(color: Color(0xFF6FCBEF), fontSize: 15),
+                    ),
+                  ],
                 ),
               ),
-            ),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                label,
-                maxLines: 1,
-                softWrap: false,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
-
-class _StatusLegend extends StatelessWidget {
-  const _StatusLegend({required this.status, required this.count});
-
-  final OrderStatus status;
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          width: 10,
-          height: 10,
-          decoration: BoxDecoration(
-            color: _statusColor(status),
-            shape: BoxShape.circle,
-          ),
-        ),
-        const SizedBox(width: 6),
-        Expanded(child: Text('${status.label} ($count)', softWrap: true)),
-      ],
-    );
-  }
-}
-
-Color _statusColor(OrderStatus status) {
-  return switch (status) {
-    OrderStatus.pending => const Color(0xFFB7791F),
-    OrderStatus.processing => AppTheme.primary,
-    OrderStatus.shipped => const Color(0xFF6B46C1),
-    OrderStatus.delivered => const Color(0xFF2F855A),
-    OrderStatus.cancelled => const Color(0xFFC53030),
-  };
-}
-
-String _formatLkr(double amount) => 'LKR ${amount.toStringAsFixed(0)}';

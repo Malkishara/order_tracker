@@ -58,16 +58,16 @@ test('updates Firestore then notifies the orders topic', async (t) => {
   const response = await fetch(`${baseUrl}/orders/ORD-LK-2401/status`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ status: 'shipped' }),
+    body: JSON.stringify({ status: 'confirmed' }),
   });
 
   assert.equal(response.status, 200);
   assert.deepEqual(calls.map((call) => call.type), ['update', 'send']);
-  assert.equal(calls[0].data.status, 'shipped');
+  assert.equal(calls[0].data.status, 'confirmed');
   assert.equal(calls[0].data.updatedAt, 'server-time');
   assert.equal(calls[1].message.topic, 'orders');
   assert.equal(calls[1].message.data.orderId, 'ORD-LK-2401');
-  assert.equal(calls[1].message.data.status, 'shipped');
+  assert.equal(calls[1].message.data.status, 'confirmed');
 });
 
 test('returns not found without sending a notification', async (t) => {

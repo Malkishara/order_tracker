@@ -3,10 +3,11 @@
 Flutter app for merchants to track customer shipments.
 
 The dashboard summarizes order and payment totals with a status pie chart.
-Browse orders by pending, processing, shipped, delivered, or cancelled status;
+Browse orders by draft, confirmed, cancelled, delivered, partially delivered,
+rescheduled, or failed status;
 each order includes its route on an OpenStreetMap view, payment details, and
 editable remarks. Download Excel exports the orders through the platform share
-sheet. The in-memory repository ships with six Sri Lankan sample orders.
+sheet. The in-memory repository ships with eight Sri Lankan sample orders.
 
 ## Firebase setup
 
@@ -24,7 +25,7 @@ project for Android and web. For a fresh setup:
 3. Fetch Flutter dependencies and run the app with `flutter pub get` and
    `flutter run`.
 
-The Firestore repository streams `orders`, seeds the six sample orders when
+The Firestore repository streams `orders`, seeds the eight sample orders when
 that collection is empty, and stores shared workbook bytes as documents in
 `exports`.
 
@@ -59,11 +60,11 @@ Postman, send:
 POST http://127.0.0.1:3000/orders/ORD-LK-2401/status
 Content-Type: application/json
 
-{"status":"shipped"}
+{"status":"delivered"}
 ```
 
-Valid statuses are `pending`, `processing`, `shipped`, `delivered`, and
-`cancelled`. The server writes the new status to Firestore before publishing a
+Valid statuses are `draft`, `confirmed`, `cancelled`, `delivered`,
+`partiallyDelivered`, `rescheduled`, and `failedToDeliver`. The server writes the new status to Firestore before publishing a
 notification to the `orders` topic. Add authentication before exposing this
 development endpoint beyond localhost.
 
@@ -90,3 +91,10 @@ the app displays the response's `message` or `error` field when available.
 flutter test
 flutter analyze
 ```
+
+## Known limitations
+
+- Order and invoice history are built from the current status. No dated history
+  is stored.
+- "Remember Me" and "Forgot password?" are interface demos only.
+- Order routes and positions are sample data, not live GPS.

@@ -1,21 +1,33 @@
-enum OrderStatus { pending, processing, shipped, delivered, cancelled }
+enum OrderStatus {
+  draft,
+  confirmed,
+  cancelled,
+  delivered,
+  partiallyDelivered,
+  rescheduled,
+  failedToDeliver,
+}
+
+enum InvoiceStatus { pending, paid, approved }
 
 extension OrderStatusLabel on OrderStatus {
-  String get label {
-    switch (this) {
-      case OrderStatus.pending:
-        return 'Pending';
-      case OrderStatus.processing:
-        return 'Processing';
-      case OrderStatus.shipped:
-        return 'Shipped';
-      case OrderStatus.delivered:
-        return 'Delivered';
-      case OrderStatus.cancelled:
-        return 'Cancelled';
-    }
-  }
+  String get label => switch (this) {
+    OrderStatus.draft => 'Draft',
+    OrderStatus.confirmed => 'Confirmed',
+    OrderStatus.cancelled => 'Cancelled',
+    OrderStatus.delivered => 'Delivered',
+    OrderStatus.partiallyDelivered => 'Partially Delivered',
+    OrderStatus.rescheduled => 'Rescheduled',
+    OrderStatus.failedToDeliver => 'Failed To Deliver',
+  };
 }
+
+/// Maps status names saved by earlier versions of the app.
+const _legacyStatuses = {
+  'pending': 'draft',
+  'processing': 'confirmed',
+  'shipped': 'confirmed',
+};
 
 class RoutePoint {
   const RoutePoint({
@@ -59,7 +71,8 @@ class Order {
     required this.status,
     required this.estimatedDelivery,
     required this.amount,
-    required this.paid,
+    required this.invoiceStatus,
+    required this.deliveryCharge,
     required this.remarks,
     required this.routePoints,
     required this.currentPosition,
@@ -72,7 +85,8 @@ class Order {
   final OrderStatus status;
   final String estimatedDelivery;
   final double amount;
-  final bool paid;
+  final InvoiceStatus invoiceStatus;
+  final double deliveryCharge;
   final List<String> remarks;
   final List<RoutePoint> routePoints;
   final RoutePoint? currentPosition;
@@ -81,6 +95,8 @@ class Order {
 
   RoutePoint? get destinationPoint =>
       routePoints.isEmpty ? null : routePoints.last;
+
+  bool get paid => invoiceStatus != InvoiceStatus.pending;
 
   String get statusLabel => status.label;
 
@@ -91,14 +107,16 @@ class Order {
     'status': status.name,
     'estimatedDelivery': estimatedDelivery,
     'amount': amount,
-    'paid': paid,
+    'invoiceStatus': invoiceStatus.name,
+    'deliveryCharge': deliveryCharge,
     'remarks': remarks,
     'routePoints': routePoints.map((point) => point.toMap()).toList(),
     'currentPosition': currentPosition?.toMap(),
   };
 
   factory Order.fromMap(String id, Map<String, dynamic> map) {
-    final statusName = map['status'];
+    final rawStatus = map['status'];
+    final statusName = _legacyStatuses[rawStatus] ?? rawStatus;
     final status = OrderStatus.values.where(
       (candidate) => candidate.name == statusName,
     );
@@ -111,7 +129,12 @@ class Order {
     final carrier = map['carrier'];
     final estimatedDelivery = map['estimatedDelivery'];
     final amount = map['amount'];
-    final paid = map['paid'];
+    final invoiceName =
+        map['invoiceStatus'] ?? (map['paid'] == true ? 'paid' : 'pending');
+    final invoice = InvoiceStatus.values.where(
+      (candidate) => candidate.name == invoiceName,
+    );
+    final deliveryCharge = map['deliveryCharge'] ?? 0;
     final rawRemarks = map['remarks'];
     final rawRoutePoints = map['routePoints'];
     if (customerName is! String ||
@@ -119,7 +142,8 @@ class Order {
         carrier is! String ||
         estimatedDelivery is! String ||
         amount is! num ||
-        paid is! bool ||
+        invoice.isEmpty ||
+        deliveryCharge is! num ||
         rawRemarks is! List ||
         rawRoutePoints is! List) {
       throw FormatException('Order $id has invalid field data.');
@@ -156,7 +180,8 @@ class Order {
       status: status.first,
       estimatedDelivery: estimatedDelivery,
       amount: amount.toDouble(),
-      paid: paid,
+      invoiceStatus: invoice.first,
+      deliveryCharge: deliveryCharge.toDouble(),
       remarks: remarks,
       routePoints: routePoints,
       currentPosition: currentPosition,
@@ -172,7 +197,8 @@ class Order {
       status: status,
       estimatedDelivery: estimatedDelivery,
       amount: amount,
-      paid: paid,
+      invoiceStatus: invoiceStatus,
+      deliveryCharge: deliveryCharge,
       remarks: remarks ?? this.remarks,
       routePoints: routePoints,
       currentPosition: currentPosition,

@@ -38,7 +38,12 @@ class OrderRemarkAdded extends OrdersEvent {
   final String remark;
 }
 
-class OrdersExportRequested extends OrdersEvent {}
+class OrdersExportRequested extends OrdersEvent {
+  OrdersExportRequested({this.orders});
+
+  /// Orders to export. All loaded orders are exported when this is null.
+  final List<Order>? orders;
+}
 
 class _OrdersSnapshotReceived extends OrdersEvent {
   _OrdersSnapshotReceived(this.orders);
@@ -147,10 +152,11 @@ class OrdersBloc extends Bloc<OrdersEvent, OrdersState> {
       ),
     );
     try {
-      if (orders.isEmpty) {
+      final selected = event.orders ?? orders;
+      if (selected.isEmpty) {
         throw StateError('There are no orders to export.');
       }
-      final bytes = _excelExporter.createWorkbook(orders);
+      final bytes = _excelExporter.createWorkbook(selected);
       await _repository.saveExport(
         fileName: OrderExcelExporter.fileName,
         bytes: bytes,

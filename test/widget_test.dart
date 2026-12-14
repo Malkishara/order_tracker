@@ -24,25 +24,35 @@ void main() {
     await tester.tap(find.text('Log In'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Good day'), findsOneWidget);
-    expect(find.text('Total orders'), findsOneWidget);
+    expect(find.text('Orders Statistics'), findsOneWidget);
 
-    await tester.tap(find.text('Orders').last);
+    await tester.tap(find.byTooltip('Open navigation menu'));
     await tester.pumpAndSettle();
-    expect(find.text('Pending (2)'), findsOneWidget);
-    expect(find.text('Nimal Perera'), findsOneWidget);
+    await tester.tap(find.text('My Orders'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('All Orders'));
+    await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Nimal Perera'));
+    await tester.tap(find.text('ORD-LK-2401'));
     await tester.pumpAndSettle();
-    expect(find.text('Order details'), findsOneWidget);
-    expect(find.text('Kandy warehouse'), findsWidgets);
-    expect(find.text('Current position'), findsOneWidget);
-    expect(find.text('Destination'), findsWidgets);
+    expect(find.text('View Order Details'), findsOneWidget);
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Order actions').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Track order'));
+    await tester.pumpAndSettle();
     expect(find.byType(FlutterMap), findsOneWidget);
+    expect(find.text('Current position'), findsOneWidget);
 
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Log out'));
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Open navigation menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Log out'));
     await tester.pumpAndSettle();
     expect(find.text('Welcome back'), findsOneWidget);
   });
