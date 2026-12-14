@@ -32,7 +32,7 @@ void main() {
     final service = SharePlusOrderExportService(
       shareFile: (bytes, fileName) async {
         receivedFileName = fileName;
-        expect(Excel.decodeBytes(bytes).tables['Orders']!.rows.length, 7);
+        expect(Excel.decodeBytes(bytes).tables['Orders']!.rows.length, 9);
       },
     );
 

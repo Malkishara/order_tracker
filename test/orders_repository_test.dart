@@ -9,12 +9,12 @@ import 'package:order_tracker/features/orders/data/orders_repository.dart';
 
 void main() {
   test(
-    'in-memory repository provides six orders and persists remarks',
+    'in-memory repository provides eight orders and persists remarks',
     () async {
       final repository = InMemoryOrdersRepository();
       final orders = await repository.fetchOrders();
 
-      expect(orders, hasLength(6));
+      expect(orders, hasLength(8));
       expect(
         orders.map((order) => order.status).toSet(),
         containsAll(OrderStatus.values),
@@ -40,7 +40,7 @@ void main() {
     final loaded = await bloc.stream.firstWhere(
       (state) => state.status == OrdersStatus.loaded,
     );
-    expect(loaded.orders, hasLength(6));
+    expect(loaded.orders, hasLength(8));
 
     bloc.add(
       OrderRemarkAdded(

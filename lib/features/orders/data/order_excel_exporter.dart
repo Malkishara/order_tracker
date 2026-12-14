@@ -23,6 +23,7 @@ class OrderExcelExporter {
       TextCellValue('Estimated Delivery'),
       TextCellValue('Remarks'),
       TextCellValue('Route'),
+      TextCellValue('Delivery Charge (LKR)'),
     ]);
 
     for (final order in orders) {
@@ -39,6 +40,7 @@ class OrderExcelExporter {
         TextCellValue(
           order.routePoints.map((point) => point.location).join(' -> '),
         ),
+        DoubleCellValue(order.deliveryCharge),
       ]);
     }
 

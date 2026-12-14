@@ -39,7 +39,7 @@ class AppTheme {
       appBarTheme: const AppBarTheme(
         backgroundColor: background,
         foregroundColor: primary,
-        centerTitle: false,
+        centerTitle: true,
         elevation: 0,
         scrolledUnderElevation: 0,
       ),

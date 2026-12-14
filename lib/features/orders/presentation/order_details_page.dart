@@ -1,207 +1,159 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:latlong2/latlong.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../../../core/widgets/app_message_view.dart';
+import '../../../core/theme/app_theme.dart';
 import '../bloc/orders_bloc.dart';
 import '../data/order.dart';
 
-class OrderDetailsPage extends StatelessWidget {
+/// Order details in a white sheet, followed by history and remark tabs.
+class OrderDetailsPage extends StatefulWidget {
   const OrderDetailsPage({required this.orderId, super.key});
 
   final String orderId;
 
-  Future<void> _addRemark(BuildContext context) async {
-    final remark = await showDialog<String>(
-      context: context,
-      builder: (_) => const _AddRemarkDialog(),
-    );
-    if (remark == null || remark.trim().isEmpty || !context.mounted) return;
-    context.read<OrdersBloc>().add(
-      OrderRemarkAdded(orderId: orderId, remark: remark),
-    );
-  }
+  @override
+  State<OrderDetailsPage> createState() => _OrderDetailsPageState();
+}
+
+class _OrderDetailsPageState extends State<OrderDetailsPage> {
+  var _showHistory = false;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Order details')),
-      body: BlocConsumer<OrdersBloc, OrdersState>(
-        listener: (context, state) {
-          if (state.status == OrdersStatus.failure &&
-              state.errorMessage != null) {
-            ScaffoldMessenger.of(context)
-                .showSnackBar(SnackBar(content: Text(state.errorMessage!)));
-          }
-        },
-        builder: (context, state) {
-          if (state.status == OrdersStatus.initial ||
-              state.status == OrdersStatus.loading) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          Order? order;
-          for (final item in state.orders) {
-            if (item.id == orderId) {
-              order = item;
-              break;
-            }
-          }
-          if (order == null) {
-            return AppMessageView(
-              icon: state.status == OrdersStatus.failure
-                  ? Icons.cloud_off_outlined
-                  : Icons.search_off_outlined,
-              title: state.status == OrdersStatus.failure
-                  ? 'Order unavailable'
-                  : 'Order not found',
-              message:
-                  state.errorMessage ?? 'This order is no longer available.',
-              actionLabel: state.status == OrdersStatus.failure
-                  ? 'Try again'
-                  : null,
-              onAction: state.status == OrdersStatus.failure
-                  ? () => context.read<OrdersBloc>().add(OrdersRequested())
-                  : null,
-            );
-          }
-
-          return ListView(
-            padding: const EdgeInsets.all(20),
-            children: [
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        order.id,
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        order.customerName,
-                        style: Theme.of(context).textTheme.headlineSmall
-                            ?.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                      const SizedBox(height: 16),
-                      _OrderDetailRow(
-                        icon: Icons.place_outlined,
-                        label: 'Destination',
-                        value: order.destination,
-                      ),
-                      _OrderDetailRow(
-                        icon: Icons.local_shipping_outlined,
-                        label: 'Carrier',
-                        value: order.carrier,
-                      ),
-                      _OrderDetailRow(
-                        icon: Icons.schedule_outlined,
-                        label: 'Estimated delivery',
-                        value: order.estimatedDelivery,
-                      ),
-                      _OrderDetailRow(
-                        icon: Icons.payments_outlined,
-                        label: 'Order amount',
-                        value: 'LKR ${order.amount.toStringAsFixed(2)}',
-                      ),
-                      _OrderDetailRow(
-                        icon: order.paid
-                            ? Icons.check_circle_outline
-                            : Icons.pending_outlined,
-                        label: 'Payment',
-                        value: order.paid ? 'Paid' : 'Unpaid',
-                      ),
-                    ],
+      backgroundColor: const Color(0xFFB0B6BD),
+      body: SafeArea(
+        child: Container(
+          margin: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Material(
+            color: Colors.transparent,
+            child: Column(
+              children: [
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: IconButton(
+                    tooltip: 'Close',
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close),
                   ),
                 ),
-              ),
-              const SizedBox(height: 16),
-              _RouteCard(order: order),
-              const SizedBox(height: 16),
-              _RemarksCard(
-                remarks: order.remarks,
-                onAddRemark: () => _addRemark(context),
-              ),
-            ],
-          );
-        },
+                Expanded(
+                  child: BlocBuilder<OrdersBloc, OrdersState>(
+                    builder: (context, state) {
+                      final matches = state.orders.where(
+                        (item) => item.id == widget.orderId,
+                      );
+                      if (matches.isEmpty) {
+                        return const Center(child: Text('Order not found.'));
+                      }
+                      final order = matches.first;
+                      return _showHistory
+                          ? _HistoryTabs(order: order)
+                          : _Summary(
+                              order: order,
+                              onMore: () =>
+                                  setState(() => _showHistory = true),
+                            );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
 }
 
-class _AddRemarkDialog extends StatefulWidget {
-  const _AddRemarkDialog();
+class _Summary extends StatelessWidget {
+  const _Summary({required this.order, required this.onMore});
 
-  @override
-  State<_AddRemarkDialog> createState() => _AddRemarkDialogState();
-}
-
-class _AddRemarkDialogState extends State<_AddRemarkDialog> {
-  final _controller = TextEditingController();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
+  final Order order;
+  final VoidCallback onMore;
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Add a remark'),
-      content: TextField(
-        controller: _controller,
-        autofocus: true,
-        minLines: 2,
-        maxLines: 5,
-        maxLength: 300,
-        decoration: const InputDecoration(
-          hintText: 'Add a note about this order',
-          border: OutlineInputBorder(),
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      children: [
+        Text(
+          'View Order Details',
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.titleMedium,
         ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+        const SizedBox(height: 16),
+        _TimelineItem(
+          title: order.id,
+          lines: [
+            'COD: LKR ${order.amount.toStringAsFixed(2)}',
+            'Delivery charge: LKR ${order.deliveryCharge.toStringAsFixed(2)}',
+            'Status: ${order.statusLabel}',
+            'Estimated delivery: ${order.estimatedDelivery}',
+          ],
         ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(_controller.text),
-          child: const Text('Save remark'),
+        _TimelineItem(
+          title: 'Merchant Details',
+          lines: [
+            'Demo Merchant',
+            'Origin: ${order.warehouse?.location ?? 'Not available'}',
+          ],
+        ),
+        _TimelineItem(
+          title: 'Customer Details',
+          lines: [
+            order.customerName,
+            'Destination: ${order.destination}',
+            'Carrier: ${order.carrier}',
+          ],
+          isLast: true,
+        ),
+        OutlinedButton.icon(
+          onPressed: () => Navigator.of(context)
+              .pushNamed('/tracking', arguments: order.id),
+          icon: const Icon(Icons.map_outlined),
+          label: const Text('Track order'),
+        ),
+        const SizedBox(height: 8),
+        TextButton.icon(
+          onPressed: onMore,
+          icon: const Icon(Icons.keyboard_double_arrow_down),
+          label: const Text('History and remarks'),
         ),
       ],
     );
   }
 }
 
-class _OrderDetailRow extends StatelessWidget {
-  const _OrderDetailRow({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
+class _HistoryTabs extends StatelessWidget {
+  const _HistoryTabs({required this.order});
 
-  final IconData icon;
-  final String label;
-  final String value;
+  final Order order;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 14),
-      child: Row(
+    return DefaultTabController(
+      length: 3,
+      child: Column(
         children: [
-          Icon(icon, size: 20, color: Theme.of(context).colorScheme.primary),
-          const SizedBox(width: 12),
+          const TabBar(
+            labelPadding: EdgeInsets.symmetric(horizontal: 4),
+            tabs: [
+              Tab(text: 'Order History'),
+              Tab(text: 'Invoice History'),
+              Tab(text: 'General Remark'),
+            ],
+          ),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: TabBarView(
               children: [
-                Text(label, style: Theme.of(context).textTheme.bodySmall),
-                Text(value, style: Theme.of(context).textTheme.bodyLarge),
+                _Timeline(entries: _orderHistory(order)),
+                _Timeline(entries: _invoiceHistory(order)),
+                _Remarks(order: order),
               ],
             ),
           ),
@@ -211,233 +163,161 @@ class _OrderDetailRow extends StatelessWidget {
   }
 }
 
-class _RouteCard extends StatelessWidget {
-  const _RouteCard({required this.order});
-
-  final Order order;
-
-  @override
-  Widget build(BuildContext context) {
-    final routePoints = order.routePoints;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Route', style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 12),
-            SizedBox(
-              height: 240,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: _OrderRouteMap(order: order),
-              ),
-            ),
-            const SizedBox(height: 12),
-            if (routePoints.isEmpty)
-              const Padding(
-                padding: EdgeInsets.only(top: 12),
-                child: Text('No route information available.'),
-              )
-            else
-              for (var index = 0; index < routePoints.length; index++)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(
-                    index == routePoints.length - 1
-                        ? Icons.location_on_outlined
-                        : Icons.circle_outlined,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                  title: Text(routePoints[index].location),
-                  subtitle: Text(
-                    '${routePoints[index].latitude.toStringAsFixed(4)}, '
-                    '${routePoints[index].longitude.toStringAsFixed(4)}',
-                  ),
-                ),
-          ],
-        ),
+/// Newest first. Built from the current status, as no dated log is stored.
+List<(String, String)> _orderHistory(Order order) {
+  final origin = order.warehouse?.location ?? 'Warehouse';
+  return [
+    if (order.status != OrderStatus.draft)
+      (
+        order.statusLabel.toUpperCase(),
+        order.currentPosition?.location ?? origin,
       ),
-    );
-  }
+    if (order.status != OrderStatus.draft &&
+        order.status != OrderStatus.confirmed &&
+        order.status != OrderStatus.cancelled)
+      ('CONFIRMED', origin),
+    ('DRAFT', origin),
+  ];
 }
 
-class _OrderRouteMap extends StatelessWidget {
-  const _OrderRouteMap({required this.order});
+List<(String, String)> _invoiceHistory(Order order) {
+  final amount = 'LKR ${order.amount.toStringAsFixed(2)}';
+  return [
+    if (order.invoiceStatus == InvoiceStatus.approved) ('Approved', amount),
+    if (order.paid) ('Paid', amount),
+    ('Pending', amount),
+  ];
+}
 
-  final Order order;
+class _Timeline extends StatelessWidget {
+  const _Timeline({required this.entries});
+
+  final List<(String, String)> entries;
 
   @override
   Widget build(BuildContext context) {
-    final route = order.routePoints
-        .map((point) => LatLng(point.latitude, point.longitude))
-        .toList();
-    final warehouse = order.warehouse;
-    final destination = order.destinationPoint;
-    final position = order.currentPosition;
-    final pins = [
-      if (warehouse != null)
-        _MapPin(
-          point: warehouse,
-          label: 'Warehouse',
-          color: Theme.of(context).colorScheme.primary,
-        ),
-      if (destination != null)
-        _MapPin(
-          point: destination,
-          label: 'Destination',
-          color: const Color(0xFF2F855A),
-        ),
-      if (position != null)
-        _MapPin(
-          point: position,
-          label: 'Current position',
-          color: const Color(0xFFC53030),
-        ),
-    ];
-    final pinGroups = <List<_MapPin>>[];
-    for (final pin in pins) {
-      final groupIndex = pinGroups.indexWhere(
-        (group) =>
-            group.first.point.latitude == pin.point.latitude &&
-            group.first.point.longitude == pin.point.longitude,
-      );
-      if (groupIndex == -1) {
-        pinGroups.add([pin]);
-      } else {
-        pinGroups[groupIndex].add(pin);
-      }
-    }
-    final visiblePoints = [
-      ...route,
-      if (position != null) LatLng(position.latitude, position.longitude),
-    ];
-    final coordinates = visiblePoints.isEmpty
-        ? const [LatLng(7.8731, 80.7718)]
-        : visiblePoints;
-
-    return FlutterMap(
-      options: MapOptions(
-        initialCameraFit: CameraFit.coordinates(
-          coordinates: coordinates,
-          padding: const EdgeInsets.all(48),
-          maxZoom: 12,
-        ),
-      ),
+    return ListView(
+      padding: const EdgeInsets.all(16),
       children: [
-        TileLayer(
-          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-          userAgentPackageName: 'com.imh.order_tracker',
-        ),
-        if (route.length > 1)
-          PolylineLayer(
-            polylines: [
-              Polyline(
-                points: route,
-                color: Theme.of(context).colorScheme.primary,
-                strokeWidth: 4,
-              ),
-            ],
+        for (var i = 0; i < entries.length; i++)
+          _TimelineItem(
+            title: entries[i].$1,
+            lines: [entries[i].$2],
+            isLast: i == entries.length - 1,
           ),
-        MarkerLayer(
-          markers: [for (final group in pinGroups) _routeMarker(group)],
-        ),
-        SimpleAttributionLayer.singleLink(text: '© OpenStreetMap contributors'),
       ],
     );
   }
+}
 
-  Marker _routeMarker(List<_MapPin> pins) {
-    return Marker(
-      point: LatLng(pins.first.point.latitude, pins.first.point.longitude),
-      width: 132,
-      height: pins.length * 22 + 4,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.92),
-          borderRadius: BorderRadius.circular(4),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final pin in pins)
-              Row(
-                mainAxisSize: MainAxisSize.min,
+class _TimelineItem extends StatelessWidget {
+  const _TimelineItem({
+    required this.title,
+    required this.lines,
+    this.isLast = false,
+  });
+
+  final String title;
+  final List<String> lines;
+  final bool isLast;
+
+  static const _blue = Color(0xFF3FBDF1);
+
+  @override
+  Widget build(BuildContext context) {
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Column(
+            children: [
+              const Icon(Icons.circle, size: 12, color: _blue),
+              if (!isLast)
+                Expanded(child: Container(width: 2, color: _blue)),
+            ],
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.location_on, color: pin.color, size: 18),
-                  Flexible(
-                    child: Text(
-                      pin.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 9,
-                        fontWeight: FontWeight.w600,
-                      ),
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      color: AppTheme.ink,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
+                  const SizedBox(height: 4),
+                  for (final line in lines) Text(line),
                 ],
               ),
-          ],
-        ),
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _MapPin {
-  const _MapPin({
-    required this.point,
-    required this.label,
-    required this.color,
-  });
+class _Remarks extends StatefulWidget {
+  const _Remarks({required this.order});
 
-  final RoutePoint point;
-  final String label;
-  final Color color;
+  final Order order;
+
+  @override
+  State<_Remarks> createState() => _RemarksState();
 }
 
-class _RemarksCard extends StatelessWidget {
-  const _RemarksCard({required this.remarks, required this.onAddRemark});
+class _RemarksState extends State<_Remarks> {
+  final _controller = TextEditingController();
 
-  final List<String> remarks;
-  final VoidCallback onAddRemark;
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _add() {
+    final text = _controller.text.trim();
+    if (text.isEmpty) return;
+    context.read<OrdersBloc>().add(
+      OrderRemarkAdded(orderId: widget.order.id, remark: text),
+    );
+    _controller.clear();
+    FocusScope.of(context).unfocus();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text('Remarks', style: Theme.of(context).textTheme.titleLarge),
-                TextButton.icon(
-                  onPressed: onAddRemark,
-                  icon: const Icon(Icons.add),
-                  label: const Text('Add'),
-                ),
-              ],
+    final remarks = widget.order.remarks;
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        TextField(
+          controller: _controller,
+          maxLength: 300,
+          onSubmitted: (_) => _add(),
+          decoration: InputDecoration(
+            labelText: 'Add a remark',
+            suffixIcon: IconButton(
+              tooltip: 'Save remark',
+              onPressed: _add,
+              icon: const Icon(Icons.send),
             ),
-            if (remarks.isEmpty)
-              const Padding(
-                padding: EdgeInsets.only(top: 8),
-                child: Text('No remarks yet. Add the first note.'),
-              )
-            else
-              for (final remark in remarks)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.sticky_note_2_outlined),
-                  title: Text(remark),
-                ),
-          ],
+          ),
         ),
-      ),
+        const SizedBox(height: 8),
+        if (remarks.isEmpty) const Text('No remarks yet.'),
+        for (var i = 0; i < remarks.length; i++)
+          _TimelineItem(
+            title: 'Remark ${i + 1}',
+            lines: [remarks[i]],
+            isLast: i == remarks.length - 1,
+          ),
+      ],
     );
   }
 }

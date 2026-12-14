@@ -15,6 +15,7 @@ import 'features/orders/data/firestore_orders_repository.dart';
 import 'features/orders/data/orders_repository.dart';
 import 'features/orders/presentation/order_details_page.dart';
 import 'features/splash/presentation/splash_page.dart';
+import 'features/tracking/presentation/tracking_page.dart';
 
 class OrderTrackerApp extends StatefulWidget {
   const OrderTrackerApp({
@@ -114,15 +115,19 @@ class _OrderTrackerAppState extends State<OrderTrackerApp> {
             '/dashboard': (_) => const DashboardPage(),
           },
           onGenerateRoute: (settings) {
-            if (settings.name == '/tracking' ||
-                settings.name == '/order-details') {
-              final orderId = settings.arguments;
-              if (orderId is String) {
-                return MaterialPageRoute<void>(
-                  builder: (_) => OrderDetailsPage(orderId: orderId),
-                  settings: settings,
-                );
-              }
+            final orderId = settings.arguments;
+            if (orderId is! String) return null;
+            if (settings.name == '/order-details') {
+              return MaterialPageRoute<void>(
+                builder: (_) => OrderDetailsPage(orderId: orderId),
+                settings: settings,
+              );
+            }
+            if (settings.name == '/tracking') {
+              return MaterialPageRoute<void>(
+                builder: (_) => TrackingPage(orderId: orderId),
+                settings: settings,
+              );
             }
             return null;
           },

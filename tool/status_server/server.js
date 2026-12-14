@@ -2,11 +2,13 @@ const http = require('node:http');
 const path = require('node:path');
 
 const validStatuses = new Set([
-  'pending',
-  'processing',
-  'shipped',
-  'delivered',
+  'draft',
+  'confirmed',
   'cancelled',
+  'delivered',
+  'partiallyDelivered',
+  'rescheduled',
+  'failedToDeliver',
 ]);
 const maxBodyBytes = 64 * 1024;
 

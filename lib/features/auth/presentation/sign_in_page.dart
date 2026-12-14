@@ -55,177 +55,148 @@ class _SignInPageState extends State<SignInPage> {
       backgroundColor: Colors.white,
       body: SafeArea(
         child: LayoutBuilder(
-          builder: (context, constraints) => SingleChildScrollView(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: constraints.maxHeight),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 28),
-                child: BlocConsumer<AuthBloc, AuthState>(
-                  listener: (context, state) {
-                    if (state.status == AuthStatus.authenticated) {
-                      Navigator.of(context).pushReplacementNamed('/dashboard');
-                    }
-                  },
-                  builder: (context, state) {
-                    final isSubmitting = state.status == AuthStatus.submitting;
-                    return Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const SizedBox(height: 20),
-                        const BrandLogo(),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Welcome back',
-                          textAlign: TextAlign.center,
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(
-                                color: AppTheme.ink,
-                                fontWeight: FontWeight.w600,
-                              ),
-                        ),
-                        const SizedBox(height: 20),
-                        Center(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 430),
-                            child: SizedBox(
-                              width: double.infinity,
-                              child: Form(
-                                key: _formKey,
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    TextFormField(
-                                      controller: _emailController,
-                                      keyboardType: TextInputType.emailAddress,
-                                      textInputAction: TextInputAction.next,
-                                      decoration: _underlinedInput(
-                                        hint: 'Enter your email',
-                                        icon: Icons.mail_outline,
-                                      ),
-                                      validator: _validateEmail,
-                                    ),
-                                    const SizedBox(height: 10),
-                                    TextFormField(
-                                      controller: _passwordController,
-                                      obscureText: true,
-                                      textInputAction: TextInputAction.done,
-                                      onFieldSubmitted: (_) => _signIn(),
-                                      decoration: _underlinedInput(
-                                        hint: 'Enter your password',
-                                        icon: Icons.lock_outline,
-                                      ),
-                                      validator: (value) =>
-                                          value == null || value.isEmpty
-                                          ? 'Enter your password'
-                                          : null,
-                                    ),
-                                    if (state.errorMessage != null) ...[
-                                      const SizedBox(height: 12),
-                                      Text(
-                                        state.errorMessage!,
-                                        style: TextStyle(
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .error,
-                                        ),
-                                      ),
-                                    ],
-                                    const SizedBox(height: 10),
-                                    Wrap(
-                                      alignment: WrapAlignment.spaceBetween,
-                                      crossAxisAlignment:
-                                          WrapCrossAlignment.center,
-                                      spacing: 4,
-                                      children: [
-                                        Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            SizedBox(
-                                              height: 24,
-                                              width: 24,
-                                              child: Checkbox(
-                                                value: _rememberMe,
-                                                onChanged: (value) => setState(
-                                                  () => _rememberMe =
-                                                      value ?? false,
-                                                ),
-                                                activeColor: AppTheme.accent,
-                                                side: const BorderSide(
-                                                  color: Color(0xFF9AAFC1),
-                                                ),
-                                                visualDensity:
-                                                    VisualDensity.compact,
-                                              ),
-                                            ),
-                                            const SizedBox(width: 8),
-                                            const Text('Remember Me'),
-                                          ],
-                                        ),
-                                        TextButton(
-                                          onPressed: _showForgotPassword,
-                                          style: TextButton.styleFrom(
-                                            foregroundColor: AppTheme.primary,
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 4,
-                                            ),
-                                          ),
-                                          child: const Text(
-                                            'Forgot password?',
-                                            maxLines: 1,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 12),
-                                    GradientButton(
-                                      onPressed: isSubmitting ? null : _signIn,
-                                      child: isSubmitting
-                                          ? const SizedBox(
-                                              width: 20,
-                                              height: 20,
-                                              child: CircularProgressIndicator(
-                                                color: Colors.white,
-                                                strokeWidth: 2,
-                                              ),
-                                            )
-                                          : const Text(
-                                              'Log In',
-                                              style: TextStyle(
-                                                color: Colors.white,
-                                                fontWeight: FontWeight.w700,
-                                                fontSize: 16,
-                                              ),
-                                            ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                        Center(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 520),
-                            child: Image.asset(
-                              'assets/images/login.png',
-                              height: 140,
-                              fit: BoxFit.contain,
-                              excludeFromSemantics: true,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                      ],
-                    );
-                  },
+          builder: (context, constraints) {
+            // Spacing and picture follow the screen height, as in the design.
+            final height = constraints.maxHeight;
+            final imageHeight = (height * 0.3).clamp(180.0, 227.0);
+
+            return SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 36),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 430),
+                  child: BlocConsumer<AuthBloc, AuthState>(
+                    listener: (context, state) {
+                      if (state.status == AuthStatus.authenticated) {
+                        Navigator.of(context)
+                            .pushReplacementNamed('/dashboard');
+                      }
+                    },
+                    builder: (context, state) =>
+                        _form(context, state, height, imageHeight),
+                  ),
                 ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _form(
+    BuildContext context,
+    AuthState state,
+    double height,
+    double imageHeight,
+  ) {
+    final isSubmitting = state.status == AuthStatus.submitting;
+    return Form(
+      key: _formKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(height: height * 0.12),
+          const BrandLogo(fontSize: 16),
+          SizedBox(height: height * 0.13),
+          TextFormField(
+            controller: _emailController,
+            keyboardType: TextInputType.emailAddress,
+            textInputAction: TextInputAction.next,
+            style: const TextStyle(fontSize: 14),
+            decoration: _underlinedInput(
+              hint: 'Enter your email',
+              icon: Icons.mail_outline,
+            ),
+            validator: _validateEmail,
+          ),
+          const SizedBox(height: 16),
+          TextFormField(
+            controller: _passwordController,
+            obscureText: true,
+            textInputAction: TextInputAction.done,
+            onFieldSubmitted: (_) => _signIn(),
+            style: const TextStyle(fontSize: 14),
+            decoration: _underlinedInput(
+              hint: 'Enter your password',
+              icon: Icons.lock,
+            ),
+            validator: (value) => value == null || value.isEmpty
+                ? 'Enter your password'
+                : null,
+          ),
+          if (state.errorMessage != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              state.errorMessage!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              SizedBox(
+                height: 32,
+                width: 24,
+                child: Checkbox(
+                  value: _rememberMe,
+                  onChanged: (value) =>
+                      setState(() => _rememberMe = value ?? false),
+                  activeColor: AppTheme.accent,
+                  side: const BorderSide(color: Color(0xFF8A8F98)),
+                  visualDensity: VisualDensity.compact,
+                ),
+              ),
+              const SizedBox(width: 6),
+              const Text(
+                'Remember Me',
+                style: TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          GradientButton(
+            height: 44,
+            onPressed: isSubmitting ? null : _signIn,
+            child: isSubmitting
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      color: Colors.white,
+                      strokeWidth: 2,
+                    ),
+                  )
+                : const Text(
+                    'Log In',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
+                    ),
+                  ),
+          ),
+          Center(
+            child: TextButton(
+              onPressed: _showForgotPassword,
+              style: TextButton.styleFrom(
+                foregroundColor: const Color(0xFF6B8EE8),
+              ),
+              child: const Text(
+                'Forgot password?',
+                style: TextStyle(fontSize: 13),
               ),
             ),
           ),
-        ),
+          const SizedBox(height: 8),
+          Image.asset(
+            'assets/images/login.png',
+            height: imageHeight,
+            fit: BoxFit.contain,
+            excludeFromSemantics: true,
+          ),
+          const SizedBox(height: 16),
+        ],
       ),
     );
   }
@@ -236,14 +207,14 @@ InputDecoration _underlinedInput({
   required IconData icon,
 }) {
   const restingBorder = UnderlineInputBorder(
-    borderSide: BorderSide(color: Color(0xFFCBD8E4)),
+    borderSide: BorderSide(color: Color(0xFF9AA0A6)),
   );
   return InputDecoration(
     hintText: hint,
-    hintStyle: const TextStyle(color: Color(0xFF8293A4)),
-    prefixIcon: Icon(icon, color: AppTheme.primary),
+    hintStyle: const TextStyle(color: Color(0xFFB0B5BD), fontSize: 14),
+    prefixIcon: Icon(icon, size: 20, color: const Color(0xFF5F6368)),
     prefixIconConstraints: const BoxConstraints(minWidth: 44),
-    contentPadding: const EdgeInsets.symmetric(vertical: 17),
+    contentPadding: const EdgeInsets.symmetric(vertical: 12),
     enabledBorder: restingBorder,
     focusedBorder: const UnderlineInputBorder(
       borderSide: BorderSide(color: AppTheme.accent, width: 1.7),
@@ -298,44 +269,58 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Forgot password?'),
-      content: Form(
-        key: _formKey,
-        child: TextFormField(
-          controller: _emailController,
-          autofocus: true,
-          keyboardType: TextInputType.emailAddress,
-          textInputAction: TextInputAction.done,
-          onFieldSubmitted: (_) => _submit(),
-          decoration: const InputDecoration(
-            hintText: 'Enter your email',
-            prefixIcon: Icon(Icons.mail_outline),
-            border: UnderlineInputBorder(),
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(28),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Forgot password?',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                "Enter your email and we'll send you instructions to reset "
+                'your password',
+                style: TextStyle(fontSize: 12),
+              ),
+              const SizedBox(height: 20),
+              TextFormField(
+                controller: _emailController,
+                autofocus: true,
+                keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.done,
+                onFieldSubmitted: (_) => _submit(),
+                decoration: const InputDecoration(labelText: 'Email'),
+                validator: _validateEmail,
+              ),
+              const SizedBox(height: 24),
+              Center(
+                child: SizedBox(
+                  width: 220,
+                  child: GradientButton(
+                    height: 40,
+                    onPressed: _submit,
+                    child: const Text(
+                      'Submit',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
-          validator: _validateEmail,
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
-        SizedBox(
-          width: 112,
-          child: GradientButton(
-            height: 44,
-            onPressed: _submit,
-            child: const Text(
-              'Submit',
-              style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }
