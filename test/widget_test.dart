@@ -14,7 +14,7 @@ void main() {
     );
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
-    expect(find.text('Welcome back'), findsOneWidget);
+    expect(find.text('Enter your email'), findsOneWidget);
 
     await tester.enterText(
       find.byType(TextFormField).at(0),
@@ -54,6 +54,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Log out'));
     await tester.pumpAndSettle();
-    expect(find.text('Welcome back'), findsOneWidget);
+    expect(find.text('Enter your email'), findsOneWidget);
   });
 }
