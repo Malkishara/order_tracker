@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_message_view.dart';
+import '../../../core/widgets/gradient_button.dart';
 import '../../auth/bloc/auth_bloc.dart';
 import '../../orders/bloc/orders_bloc.dart';
 import '../../orders/data/order.dart';
@@ -197,16 +199,33 @@ class DashboardOverview extends StatelessWidget {
           style: Theme.of(context).textTheme.bodyMedium,
         ),
         const SizedBox(height: 16),
-        FilledButton.icon(
+        GradientButton(
+          height: 48,
           onPressed: isExporting ? null : onExport,
-          icon: isExporting
-              ? const SizedBox(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (isExporting)
+                const SizedBox(
                   width: 18,
                   height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  child: CircularProgressIndicator(
+                    color: Colors.white,
+                    strokeWidth: 2,
+                  ),
                 )
-              : const Icon(Icons.download_outlined),
-          label: const Text('Download Excel'),
+              else
+                const Icon(Icons.download_outlined, color: Colors.white),
+              const SizedBox(width: 8),
+              const Text(
+                'Download Excel',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 20),
         GridView(
@@ -223,7 +242,7 @@ class DashboardOverview extends StatelessWidget {
               label: 'Total orders',
               value: '${orders.length}',
               icon: Icons.receipt_long_outlined,
-              color: const Color(0xFF3867D6),
+              color: AppTheme.primary,
             ),
             _StatisticCard(
               label: 'Order value',
@@ -398,7 +417,7 @@ class _StatusLegend extends StatelessWidget {
 Color _statusColor(OrderStatus status) {
   return switch (status) {
     OrderStatus.pending => const Color(0xFFB7791F),
-    OrderStatus.processing => const Color(0xFF3867D6),
+    OrderStatus.processing => AppTheme.primary,
     OrderStatus.shipped => const Color(0xFF6B46C1),
     OrderStatus.delivered => const Color(0xFF2F855A),
     OrderStatus.cancelled => const Color(0xFFC53030),

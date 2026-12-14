@@ -21,7 +21,7 @@ void main() {
       'merchant@demo.com',
     );
     await tester.enterText(find.byType(TextFormField).at(1), 'Demo@1234');
-    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+    await tester.tap(find.text('Log In'));
     await tester.pumpAndSettle();
 
     expect(find.text('Good day'), findsOneWidget);
